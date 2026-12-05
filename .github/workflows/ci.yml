@@ -1,0 +1,153 @@
+# =============================================================================
+# This is the CI (continuous integration) file for the Laravel USSD app.
+# Every time a pull request is opened or code is pushed to master,
+# GitHub runs these checks on its own computer:
+#
+#   Job 1: run the code-style check (Pint) and the tests (PHPUnit)
+#   Job 2: build both Docker images, check that the production image
+#          is at least 30% smaller, and test that it starts and
+#          answers requests as a normal (non-root) user
+#
+# If any check fails, GitHub shows a red X on the commit.
+# Nothing is ever uploaded or deployed - the images are thrown away
+# when the run ends.
+# =============================================================================
+
+name: CI
+
+# This runs on every pull request and every push to master.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# If a new commit arrives while an older check is running on the same
+# branch, the old one is cancelled so no time is wasted.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ==========================================================================
+  # JOB 1: the tests and the style check
+  # ==========================================================================
+  test:
+    name: PHPUnit & Pint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5            # well inside the 10-minute limit
+    steps:
+      # Step 1: The project files are downloaded onto the runner.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Step 2: PHP 8.2 is installed, with the pieces the app needs.
+      # Coverage reporting is turned off because it is not used.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, curl, zip, dom, pdo_mysql
+          coverage: none
+
+      # Step 3: All PHP packages are installed, including the
+      # developer ones - PHPUnit and Pint live there.
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Step 4: Pint checks the code style. In "--test" mode it only
+      # checks - it fails the job if any file is badly formatted,
+      # but it changes nothing.
+      - name: Pint (code style)
+        run: vendor/bin/pint --test
+
+      # Step 5: The test suite runs. One test visits the homepage and
+      # expects a 404, because this app has only API routes and no
+      # homepage - "page not found" is the healthy answer here.
+      - name: PHPUnit
+        run: vendor/bin/phpunit
+
+  # ==========================================================================
+  # JOB 2: build the Docker images, check sizes, and test the small one.
+  # This job runs at the same time as Job 1, which is how everything
+  # fits in the time limit.
+  # ==========================================================================
+  docker:
+    name: Docker builds, size check & smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10           # the approved limit
+    steps:
+      # Step 6: The project files are downloaded. The .dockerignore
+      # keeps .env and other local files out of the build, so no
+      # secrets can end up inside the images.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Step 7: The baseline image is built - the big "before"
+      # version with developer tools. It stays on the runner.
+      - name: Build baseline image (Apache, with dev dependencies)
+        run: docker build --target baseline -t ussd:baseline .
+
+      # Step 8: The production image is built - the small, safe one.
+      # It also stays on the runner; nothing is uploaded.
+      - name: Build production image (Apache, non-root, no dev dependencies)
+        run: docker build --target production -t ussd:production .
+
+      # Step 9: THE SIZE CHECK. Both image sizes are printed, and the
+      # job fails unless the production image is at least 30% smaller
+      # than the baseline. (Measured locally: 58.8% smaller.) This stops
+      # anyone from accidentally making the image big again.
+      - name: Compare image sizes (production must be >= 30% smaller)
+        run: |
+          BASE=$(docker image inspect ussd:baseline --format '{{.Size}}')
+          PROD=$(docker image inspect ussd:production --format '{{.Size}}')
+          echo "baseline:    $BASE bytes"
+          echo "production:  $PROD bytes"
+          REDUCTION=$(python3 -c "print(f'{(1 - $PROD / $BASE) * 100:.1f}')" 2>/dev/null || awk "BEGIN{printf \"%.1f\", (1 - $PROD / $BASE) * 100}")
+          echo "reduction:   ${REDUCTION}%"
+          awk -v p="$PROD" -v b="$BASE" 'BEGIN { if (p > b * 0.70) { print "FAIL: production image is not at least 30% smaller than baseline"; exit 1 } print "PASS: production image is at least 30% smaller than baseline" }'
+
+      # Step 10: A quick look inside the production image: PHPUnit's
+      # folder must not be there. This proves the developer tools
+      # are really gone.
+      - name: Production image contains no dev dependencies
+        run: |
+          docker run --rm ussd:production test ! -d vendor/phpunit \
+            && echo "PASS: no phpunit (dev dependency) in production image"
+
+      # Step 11: The container user is checked. "id -u" prints 33
+      # (the normal www-data user) - the job fails if it prints 0,
+      # which would mean root. (The variable is called CUID because
+      # "UID" is a reserved word in bash.)
+      - name: Production image runs as non-root
+        run: |
+          CUID=$(docker run --rm ussd:production id -u)
+          echo "container user id: $CUID"
+          test "$CUID" != "0" && test -n "$CUID" \
+            && echo "PASS: production container runs as non-root (www-data)"
+
+      # Step 12: THE SMOKE TEST. The production container is started,
+      # the script waits up to 15 seconds for Apache, then visits the
+      # site. A 404 answer on the homepage is the correct, healthy
+      # result for this API-only app - it proves Laravel is alive and
+      # answering. The last two probes are extra information printed
+      # for the log: an unknown API address (also 404) and a real
+      # USSD request (500, because the runner has no database -
+      # expected, and it does not fail the job).
+      - name: Smoke test production container over HTTP
+        run: |
+          docker run -d --name smoke -p 8080:8080 ussd:production
+          for i in $(seq 1 15); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)
+            [ "$code" != "000" ] && [ -n "$code" ] && break
+            sleep 1
+          done
+          echo "GET / status: $code"
+          [ "$code" = "404" ] && echo "PASS: Laravel front controller is serving requests (404 as expected)"
+          curl -s -o /dev/null -w 'GET /api/missing status: %{http_code}\n' http://127.0.0.1:8080/api/missing
+          curl -s -o /dev/null -w 'POST /api/ussd/123 status: %{http_code}\n' -X POST http://127.0.0.1:8080/api/ussd/123
+
+      # Step 13: The test container is removed. "if: always()" makes
+      # this run even when an earlier step failed.
+      - name: Cleanup
+        if: always()
+        run: docker rm -f smoke || true

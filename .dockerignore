@@ -1,0 +1,31 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+.github
+
+# Environment / secrets (never baked into images)
+.env
+.env.*
+!.env.example
+
+# Local dependencies and caches (rebuilt inside the image)
+vendor
+node_modules
+package-lock.json
+
+# Test framework outputs
+.phpunit.result.cache
+.phpunit.cache
+
+# Local runtime state
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php
+
+# Editor / OS noise
+.idea
+.vscode
+.DS_Store
