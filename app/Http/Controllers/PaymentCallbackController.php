@@ -13,7 +13,7 @@ class PaymentCallbackController extends Controller
         $request->validate([
             'order_id' => 'required',
             'status_code' => 'required',
-            'name' => 'required'
+            'name' => 'required',
         ]);
 
         $order_id = $request->order_id;
@@ -25,7 +25,7 @@ class PaymentCallbackController extends Controller
             $payment_transaction = DB::table('payment_transactions')->where('order_id', $order_id)->first();
 
             if ($payment_transaction) {
-                $transaction_id = $payment_transaction->id; 
+                $transaction_id = $payment_transaction->id;
                 $transaction_type = $payment_transaction->transaction_type;
                 $amount = $payment_transaction->amount;
                 $mobile = $payment_transaction->resource_id;
@@ -34,9 +34,10 @@ class PaymentCallbackController extends Controller
                 $status_code = $payment_transaction->status_code;
                 $transaction_no = $payment_transaction->transaction_no;
 
-                if ($transaction_type == "payment") {
+                if ($transaction_type == 'payment') {
                     // Handle successful payment
                     $this->handleSuccessfulPayment($transaction_id, $order_id, $mobile, $amount, $merchant_id, $status_code, $status_message, $transaction_no);
+
                     return response('Done');
                 }
             }
@@ -57,48 +58,46 @@ class PaymentCallbackController extends Controller
             'status_code' => $status_code,
             'transaction_no' => $transaction_no,
             'merchant_id' => $merchant_id,
-            'id' => $transaction_id
+            'id' => $transaction_id,
         ]);
 
         // Get the merchant's details (phone number and name)
-        $merchant = DB::table('merchants')->where('merchant_id', $merchant_id) ->first();
+        $merchant = DB::table('merchants')->where('merchant_id', $merchant_id)->first();
         if ($merchant) {
             $merchant_phone_number = $merchant->phone_number;
-            $merchant_name = $merchant->merchants_name;  
-
+            $merchant_name = $merchant->merchants_name;
 
             // Send SMS to the merchant
-            $successMessageToMerchant = "Payment of " . $amount . " GHS made by " . $mobile . " was successful. \n" . "Powered by Emergent  ";
+            $successMessageToMerchant = 'Payment of '.$amount.' GHS made by '.$mobile." was successful. \n".'Powered by Emergent  ';
             $this->sendSMS($merchant_phone_number, $successMessageToMerchant);
 
             // Send SMS to the user (payer) confirming the payment
-             $successMessageToUser = "Hello! You have successfully paid GHS " . $amount . " to " . $merchant_name . ".\n\nPowered by Emergent Payments. Contact us on 0302263014.";
-             $this->sendSMS($mobile, $successMessageToUser); 
+            $successMessageToUser = 'Hello! You have successfully paid GHS '.$amount.' to '.$merchant_name.".\n\nPowered by Emergent Payments. Contact us on 0302263014.";
+            $this->sendSMS($mobile, $successMessageToUser);
 
         }
     }
 
-
     private function sendSMS($destination, $message)
     {
         // API endpoint
-        $url = "https://deywuro.com/api/sms";
+        $url = 'https://deywuro.com/api/sms';
 
         // Data for the API
-        $postData = array(
-            'username' => 'emergentpayment',
-            'password' => 'Mission@1',
+        $postData = [
+            'username' => env('SMS_USERNAME'),
+            'password' => env('SMS_PASSWORD'),
             'source' => 'Emergent',
             'destination' => $destination,
-            'message' => $message
-        );
+            'message' => $message,
+        ];
 
         // Send the request
         $response = Http::post($url, $postData);
 
         // Check for errors
         if ($response->failed()) {
-            die('Error occurred!');
+            exit('Error occurred!');
         }
     }
 }
