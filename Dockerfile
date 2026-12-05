@@ -25,7 +25,7 @@ RUN apt-get update \
         libonig-dev \
         libzip-dev \
     && docker-php-ext-install -j"$(nproc)" mbstring curl pdo_mysql zip \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
 # Step 3: Here Apache is told to serve the app from the "public"
@@ -79,8 +79,8 @@ FROM base AS builder
 COPY . .
 
 # Step 10: Here Composer installs ONLY what the app needs to run -
-# no developer tools. The routes and views are pre-built so the app
-# starts faster, the test files are thrown away, and permissions
+# no developer tools. The routes are pre-built so the app starts
+# faster, the test files are thrown away, and permissions
 # are fixed as before.
 RUN composer install \
         --no-dev \
@@ -89,7 +89,6 @@ RUN composer install \
         --prefer-dist \
         --optimize-autoloader \
     && php artisan route:cache \
-    && php artisan view:cache \
     && rm -rf tests \
     && chmod -R a+rX /var/www/html \
     && mkdir -p storage/framework/cache/data storage/framework/sessions \
@@ -125,7 +124,7 @@ RUN apt-get update \
 # image runs as a normal user, and normal users may not use port 80.
 # The web user is also given the folders Apache writes to.
 RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite \
     && sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf \
     && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf \
     && chown -R www-data:www-data /var/run/apache2 /var/log/apache2 /var/www/html
@@ -140,8 +139,7 @@ RUN printf '<Directory /var/www/html/public>\n    AllowOverride All\n</Directory
 # container is started.
 ENV APP_ENV=production \
     APP_DEBUG=false \
-    LOG_CHANNEL=stderr \
-    APACHE_DOCUMENT_ROOT=/var/www/html/public
+    LOG_CHANNEL=stderr
 
 # Step 16: Here the slim app files are copied in from the builder,
 # already owned by the web user.
