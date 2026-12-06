@@ -15,5 +15,4 @@ class VerifyCsrfToken extends Middleware
         '/ussd',
         '/payment-callback',
     ];
-    
 }

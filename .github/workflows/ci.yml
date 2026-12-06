@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  pull_request:
+    push:
+      branches : [master]
+
+concurrency :
+  group: ci-${{github.ref}}
+  cancel-in-progress: true
+
+jobs:
+
+  test:
+    name: PHPUnit & Pint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      -uses: actions/checkout@v4
+      -uses: shivammathur/setup-php@v2
+      with:
+        php-version : '8.2'
+        extensions: mbstring , curl , zip , dom , pdo_mysql
+        coverage: none
+
+       - name: Install,format and test
+         run: |
+              composer install --no-interaction --no-progress --prefer-dist
+              vendor/bin/pint --test
+              vendor/bin/phpunit
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses : actions/checkout@v4
+
+      - name: Build  and verify images
+        run: |
+          docker build --target basline -t ussd:baseline .
+          docker build --target production -t ussd:production .
+          BASE=$ (docker image inspect ussd:baseline --format '{{.Size}}')
+          PROD=$ (docker image inspect ussd:production --format '{{.Size}}')
+          echo "baseline: $BASE bytes"
+          echo "production: $BASE bytes"
+          awk -v p="$PROD" -v b="$BASE" 'BEGIN { reduction = (1 - p / b) * 100
+          if (reduction <30) {print "FAIL: production must be at least 30% smaller"; exit 1}
+          print "PASS: production is at least 30% smaller" }
+
+      - name: check production image
+        run : |
+          docker run --rm ussd:production test ! -d vendor/phpunit
+          test "$(docker run --rm ussd:production id -u )" -ne 0
+
+      - name : smoke test production
+        run : |
+          docker run -d --name smoke -p 8080:8080 ussd:production
+          trap 'docker run -f smaoke >/dev/null 2>&1 --retry-delay 1 -s -o /dev/null -w '%{http_code}'
+          hhtp://127.0.0.1:8080
+          echo "GET / status: $code"
+          test "$code" = 404
+          curl -s -O /dev/null -w 'GET /api/missing status: %{http_code}\n http://127.0.0.1:8080/api/missing
+          curl -s -O /dev/null -w 'GET /api/missing status: %{http_code}\n  -X POST http://127.0.0.1:8080/api/ussd/123
