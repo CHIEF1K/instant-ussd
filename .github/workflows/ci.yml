@@ -1,109 +1,106 @@
-name: ci
-on :
+name: CI
+
+on:
   pull_request:
   push:
     branches: [master]
 
-concurrency :
-  group: ci-${{github.ref}}
+concurrency:
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name : PHPUnit & Pint
-    runs-on : ubuntu-latest
+    name: PHPUnit & Pint
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses : actions/checkout@v4
+      - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
-        with :
+        with:
           php-version: '8.2'
-          extension: mbstring, curl, zip, dom, pdo_mysql
+          extensions: mbstring, curl, zip, dom, pdo_mysql
           coverage: none
 
-      - run : composer install --no--inetraction --no-progress --prefer-dist
-      - run : vendor/bin/pint --test
-      - run : vendor/bin/phpunit
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpunit
 
-  docker :
-    name: Docker build , size check & smoke test
-    runs-on : ubuntu-latest
-    timeout-minutes : 10
+  docker:
+    name: Docker build, size check & smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses : actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name : Build baseline and production
+      - name: Build baseline and production images
         run: |
           docker build --target baseline -t ussd:baseline .
-          docker build --target production -t ussd:baseline .
+          docker build --target production -t ussd:production .
 
-      - name : Enforce 30% reduction
+      - name: Enforce 30% size reduction
         run: |
           baseline=$(docker image inspect ussd:baseline --format '{{.Size}}')
           production=$(docker image inspect ussd:production --format '{{.Size}}')
           awk -v b="$baseline" -v p="$production" 'BEGIN {
-          reduction = (1 - p / b ) * 100
+          reduction = (1 - p / b) * 100
           printf "Baseline: %.1f MiB | Production: %.1f MiB | Reduction: %.1f%%\n", b/1048576, p/1048576, reduction
-          exit (reduction < 30 )
+          exit (reduction < 30)
           }'
 
-      - name : production image check
-        run : |
+      - name: Check production image
+        run: |
           docker run --rm ussd:production test ! -d vendor/phpunit
-          test "$(docker run --rm ussd:production id -u )" -ne 0
-      - name: smoke test 2
+          test "$(docker run --rm ussd:production id -u)" -ne 0
+
+      - name: Smoke test production image
         run: |
           docker run -d --name smoke -p 8080:8080 ussd:production
-          trap 'docker rm -f smoke >/dev/null 2>&1 || true ' EXIT
-          code=$(curl -s -o /dev/null -w '%{http_code }' \
-          --retry 15  retry-connrefused --retry-all-errors --retry-delay 1 \
-          http://127.0.0.1:8080/)
+          trap 'docker rm -f smoke >/dev/null 2>&1 || true' EXIT
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:8080/)
+          echo "GET / returned $code (expected 404: API-only app)"
+          test "$code" = 404
 
-          echo "GET / return $code (expected 404: API-only app)"
-          test "$code"= 404
-
-      - name : check read only checks
-        run : |
+      - name: Check read-only root filesystem
+        run: |
           docker run --rm --read-only \
-           --tmpfs /var/run/apache2 \
-           --tmpfs /var/log/apache2 \
-          ussd:production
-          test -d /var/www/html
+            --tmpfs /var/run/apache2 \
+            --tmpfs /var/log/apache2 \
+            ussd:production \
+            test -d /var/www/html
 
-      - name : clean up smoke test container
-        if: always ()
+      - name: Clean up smoke test container
+        if: always()
         run: docker rm -f smoke || true
 
-  publish :
-    name : Publish to docker hub
-    runs-on : ubuntu-latest
-    timeout-minutes : 10
-    needs : [test , docker ]
-    if : github.event_name == 'psuh' && github.ref == 'refs/head/master'
+  publish:
+    name: Publish to Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     steps:
-      - uses : actions/checkout@v4
-      - uses : docker/setup-buildx-action@v3
-      - uses : docker/login-action@v3
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
-          username : ${{secrets.DOCKER_USERNAME}}
-          password: ${{secrets.DOCKER_PASSWORD}}
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - uses : docker/build-push-action@v5
+      - uses: docker/build-push-action@v5
         with:
-          context : .
-          target : production
+          context: .
+          target: production
+          push: true
           tags: |
-            ${{secrets.DOCKER_USERNAME}}//ussd:latest
-            ${{secrets>DOCKER_USERNAME}}//ussd:${{github.sha}}
-
-          cache-from : type=gha
+            ${{ secrets.DOCKER_USERNAME }}/ussd:latest
+            ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}
+          cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name : confirm publish push
-        run : |
-          echo "Image published : ${{secrets.DOCKER_USERNAME}}//ussd:latest
-          echo "Image published : ${{secrets.DOCKER_USERNAME}}//ussd:${{github.sha}}
-
-
-
-
+      - name: Confirm publish
+        run: |
+          echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:latest"
+          echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}"
