@@ -1,4 +1,4 @@
-name: CI
+name: ci
 
 on:
   pull_request:
@@ -13,7 +13,7 @@ jobs:
   test:
     name: PHPUnit & Pint
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -21,38 +21,34 @@ jobs:
           php-version: '8.2'
           extensions: mbstring, curl, zip, dom, pdo_mysql
           coverage: none
-
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: vendor/bin/pint --test
       - run: vendor/bin/phpunit
 
   docker:
-    name: Docker build, size check & smoke test
+    name: Docker build, size check, smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build baseline and production images
+      - name: Baseline and production image build
         run: |
           docker build --target baseline -t ussd:baseline .
           docker build --target production -t ussd:production .
-
       - name: Enforce 30% size reduction
         run: |
           baseline=$(docker image inspect ussd:baseline --format '{{.Size}}')
           production=$(docker image inspect ussd:production --format '{{.Size}}')
           awk -v b="$baseline" -v p="$production" 'BEGIN {
-          reduction = (1 - p / b) * 100
-          printf "Baseline: %.1f MiB | Production: %.1f MiB | Reduction: %.1f%%\n", b/1048576, p/1048576, reduction
-          exit (reduction < 30)
+            reduction = (1 - p / b) * 100
+            printf "Baseline: %.1f MiB | Production: %.1f MiB | Reduction: %.1f%%\n", b/1048576, p/1048576, reduction
+            exit (reduction < 30)
           }'
-
       - name: Check production image
         run: |
           docker run --rm ussd:production test ! -d vendor/phpunit
           test "$(docker run --rm ussd:production id -u)" -ne 0
-
       - name: Smoke test production image
         run: |
           docker run -d --name smoke -p 8080:8080 ussd:production
@@ -62,7 +58,6 @@ jobs:
             http://127.0.0.1:8080/)
           echo "GET / returned $code (expected 404: API-only app)"
           test "$code" = 404
-
       - name: Check read-only root filesystem
         run: |
           docker run --rm --read-only \
@@ -70,15 +65,14 @@ jobs:
             --tmpfs /var/log/apache2 \
             ussd:production \
             test -d /var/www/html
-
-      - name: Clean up smoke test container
+      - name: Clean up smoke-test container
         if: always()
         run: docker rm -f smoke || true
 
   publish:
     name: Publish to Docker Hub
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     needs: [test, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     steps:
@@ -88,7 +82,6 @@ jobs:
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-
       - uses: docker/build-push-action@v5
         with:
           context: .
@@ -100,7 +93,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Confirm publish
+      - name: Confirm published
         run: |
           echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:latest"
           echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}"
