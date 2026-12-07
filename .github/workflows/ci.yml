@@ -51,8 +51,7 @@ jobs:
         run : |
           docker run --rm ussd:production test ! -d vendor/phpunit
           test "$(docker run --rm ussd:production id -u )" -ne 0
-
-      - name: smoke test
+      - name: smoke test 2
         run: |
           docker run -d --name smoke -p 8080:8080 ussd:production
           trap 'docker rm -f smoke >/dev/null 2>&1 || true ' EXIT
