@@ -91,5 +91,5 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Confirm publish
         run: |
-          echo "Image published: ${{ secrets.DOCKER_HUB_USERNAME }}/ussd:latest"
-          echo "Image published: ${{ secrets.DOCKER_HUB_USERNAME }}/ussd:${{ github.sha }}"
+          echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:latest"
+          echo "Image published: ${{ secrets.DOCKER_PASSWORD }}/ussd:${{ github.sha }}"
