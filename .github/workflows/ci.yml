@@ -41,7 +41,7 @@ jobs:
         run: |
           baseline=$(docker image inspect ussd:baseline --format '{{.Size}}')
           production=$(docker image inspect ussd:production --format '{{.Size}}')
-         awk -v b="$baseline" -v p="$production" 'BEGIN {
+          awk -v b="$baseline" -v p="$production" 'BEGIN {
           reduction = (1 - p / b ) * 100
           printf "Baseline: %.1f MiB | Production: %.1f MiB | Reduction: %.1f%%\n", b/1048576, p/1048576, reduction
           exit (reduction < 30 )
