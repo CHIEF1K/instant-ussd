@@ -100,7 +100,7 @@ jobs:
       - name : confirm publish
         run : |
           echo "Image published: ${{ secrets.DOCKER_USERNAME }}//ussd:latest
-          echo "Image published: ${{ secrets>DOCKER_USERNAME }}//ussd:${{ github.sha }}
+          echo "Image published: ${{ secrets.DOCKER_USERNAME }}//ussd:${{ github.sha }}
 
 
 
