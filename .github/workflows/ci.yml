@@ -13,7 +13,7 @@ jobs:
   test:
     name: PHPUnit & Pint
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
