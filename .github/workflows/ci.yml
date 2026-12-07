@@ -74,7 +74,7 @@ jobs:
   publish:
     name : publish to Docker hub
     runs-on: ubuntu-latest
-    timeout-minutes:
+    timeout-minutes: 10
     needs: [test , docker ]
     if : github.event_name == 'push' && github.ref == 'refs/heads/master'
     steps:
