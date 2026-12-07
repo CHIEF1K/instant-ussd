@@ -32,8 +32,8 @@ jobs:
       - uses: actions/checkout@v4
       - name : Build baseline and production images
         run: |
-          docker build --target baseline -t ussd:baseline
-          docker build --target production -t ussd:production
+          docker build --target baseline -t ussd:baseline .
+          docker build --target production -t ussd:production .
 
       - name: Enforce 30% reduction
         run : |
