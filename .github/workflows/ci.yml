@@ -46,10 +46,10 @@ jobs:
           exit (reduction < 30)
           }'
 
-      - name : check production image
+      - name : check production images
         run : |
           docker run --rm ussd:production test ! -d vendor/phpunit
-          test "$(docker run --rm ussd:production -d -u )" -ne 0
+          test "$(docker run --rm ussd:production -d -u)" -ne 0
 
       - name : smoke test prod image
         run : |
