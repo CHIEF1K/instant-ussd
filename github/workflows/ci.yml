@@ -33,7 +33,7 @@ jobs:
       - uses : action/checkout@v4
       - name : Baseline and production image build
         run : |
-          docker build --target baseline -t ussd:baslines .
+          docker build --target baseline -t ussd:basline .
           docker build --target production -t ussd:production .
 
       - name : Enforce 30% size reduction
