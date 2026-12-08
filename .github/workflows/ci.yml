@@ -94,13 +94,13 @@ jobs:
             target: production
             push : true
             tags: |
-              ${{ secrets.DOCKER_USERNAME }}//ussd:latest
-              ${{ secrets.DOCKER_USERNAME }}//ussd:${{ github.sha }}
+              ${{ secrets.DOCKER_USERNAME }}/ussd:latest
+              ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}
 
             cache-from : type=gha
             cache-to: type=gha,mode=max
 
         - name: confirm publish
           run : |
-            echo "Image published:  ${{ secrets.DOCKER_USERNAME }}//ussd:latest"
-            echo "Image published: ${{ secrets.DOCKER_USERNAME }}//ussd:${{ github.sha }}
+            echo "Image published:  ${{ secrets.DOCKER_USERNAME }}/ussd:latest"
+            echo "Image published: ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}
