@@ -62,7 +62,7 @@ jobs:
           --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
           http://127.0.0.1:8080/)
           echo "GET / returned $code (expected 404 : API-Only app )"
-          test "$code" 404
+          test "$code" = 404
 
       - name : check read-only filesystem
         run : |
