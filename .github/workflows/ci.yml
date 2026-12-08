@@ -65,12 +65,12 @@ jobs:
         run : |
           docker run --rm --read-only  \
            --tmpfs /var/run/apache2 \
-           --tmpfs /var/run/apache2 \
+           --tmpfs /var/log/apache2 \
           ussd:production \
           test -d /var/www/html
 
       - name : smoke test clean
-        if : always ()
+        if: always ()
         run : docker rm -f smoke || true
 
   publish :
