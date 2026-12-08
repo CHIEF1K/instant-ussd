@@ -35,7 +35,7 @@ jobs:
       - name: Build baseline and production image
         run : |
           docker build --target baseline -t ussd:baseline .
-          docker build --target production - ussd:prodcution .
+          docker build --target production -t ussd:prodcution .
 
       - name : enforce 30% size reduction
         run : |
