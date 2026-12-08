@@ -56,11 +56,11 @@ jobs:
       - name : smoke test production image
         run: |
           docker run -d --name smoke -p 8080:8080 ussd:production
-          trap 'docker rm -f smoke >/dev/null 2>71 || true' EXIT
+          trap 'docker rm -f smoke >/dev/null 2>&1 || true' EXIT
           code=$(curl -s -o /dev/null -w '%{http_code}' \
           --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
           http://127.0.0.1:8080/)
-          echo "GET / returned $code (expected 404 : API-only app )
+          echo "GET / returned $code (expected 404 : API-only app )"
           test "$code" = 404
 
       - name : check read-only root file system
