@@ -49,23 +49,22 @@ jobs:
           docker run --rm ussd:production test ! -d vendor/phpunit
           test "$(docker run --rm ussd:production id -u)" -ne 0
 
-      - name : smoke test prod image
+      - name: Read-only production smoke test
         run : |
-          docker run -d --name smoke -p 8080:8080 ussd:production
-          trap 'docker rm -f smoke >/dev/null 2>&1 || true ' EXIT
+          trap 'docker rm -f smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name smoke -p 8080:8080 --read-only \
+            --tmpfs /tmp:uid=33,gid=33,mode=1777 \
+            --tmpfs /var/run/apache2:uid=33,gid=33,mode=0755 \
+            --tmpfs /var/lock/apache2:uid=33,gid=33,mode=0755 \
+            --tmpfs /var/log/apache2:uid=33,gid=33,mode=0755 \
+            --tmpfs /var/www/html/storage/framework/views:uid=33,gid=33,mode=0755 \
+            ussd:production
+          test "$(docker exec smoke id -u)" -ne 0
           code=$(curl -s -o /dev/null -w '%{http_code}' \
-          --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
-          http://127.0.0.1:8080/)
-          echo " GET / returned $code (expected 404: API-only app)"
+            --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:8080/)
+          echo "GET / returned $code (expected 404: API-only app)"
           test "$code" = 404
-
-      - name : read-only root filesystem
-        run : |
-          docker run --rm --read-only \
-           --tmpfs /var/run/apache2 \
-           --tmpfs /var/log/apache2 \
-          ussd:production \
-          test -d /var/www/html
 
       - name : clean up smoke test
         if: always()
