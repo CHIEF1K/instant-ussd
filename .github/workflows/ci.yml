@@ -33,8 +33,8 @@ jobs:
 
       - name : Build baseline and Prod
         run : |
-          docker build --target baseline -t ussd:baseline
-          docker build --target production -t ussd:production
+          docker build --target baseline -t ussd:baseline .
+          docker build --target production -t ussd:production .
       - name : 30 % reduction check
         run: |
           baseline=$(docker image inspect ussd:baseline --format '{{.Size}}')
@@ -55,7 +55,7 @@ jobs:
           trap 'docker rm -f smoke >/dev/null 2>&1 || true ' EXIT
           docker run -d --name smoke -p 8080:8080 --read-only \
              --tmpfs /var/run/apache2:uid=33,gid=33,mode=0755 \
-             --tmpfs /var/www/html/storage/framework/views:uid=33,gid=33,mode=0075 \
+             --tmpfs /var/www/html/storage/framework/views:uid=33,gid=33,mode=0775 \
           ussd:production
 
           uid=$(docker exec smoke id -u )
