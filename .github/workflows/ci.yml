@@ -53,18 +53,18 @@ jobs:
         run : |
           trap 'docker rm -f smoke >/dev/null 2>&1 || true' EXIT
           docker run -d --name smoke -p 8080:8080 --read-only \
-            --tmpfs /tmp:uid=33,gid=33,mode=1777 \
             --tmpfs /var/run/apache2:uid=33,gid=33,mode=0755 \
-            --tmpfs /var/lock/apache2:uid=33,gid=33,mode=0755 \
-            --tmpfs /var/log/apache2:uid=33,gid=33,mode=0755 \
             --tmpfs /var/www/html/storage/framework/views:uid=33,gid=33,mode=0755 \
             ussd:production
-          test "$(docker exec smoke id -u)" -ne 0
+          uid=$(docker exec smoke id -u)
+          test "$uid" -ne 0
+          echo "PASS: container is running as non-root UID $uid"
           code=$(curl -s -o /dev/null -w '%{http_code}' \
             --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
             http://127.0.0.1:8080/)
           echo "GET / returned $code (expected 404: API-only app)"
           test "$code" = 404
+          echo "PASS: HTTP request succeeded with read-only root filesystem"
 
       - name : clean up smoke test
         if: always()

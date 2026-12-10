@@ -127,6 +127,12 @@ RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-availabl
     && a2enmod rewrite \
     && sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf \
     && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf \
+    && sed -ri 's!^[[:space:]]*ErrorLog .*!    ErrorLog /proc/self/fd/2!; s!^[[:space:]]*CustomLog .*!    CustomLog /proc/self/fd/1 combined!' /etc/apache2/sites-available/000-default.conf \
+    && sed -ri 's!^[[:space:]]*ErrorLog .*!ErrorLog /proc/self/fd/2!' /etc/apache2/apache2.conf \
+    && a2disconf other-vhosts-access-log \
+    && printf 'opcache.lockfile_path=/var/run/apache2\n' > /etc/php/8.2/apache2/conf.d/99-z-opcache-lock.ini \
+    && rm -rf /var/lock/apache2 \
+    && ln -s /var/run/apache2 /var/lock/apache2 \
     && chown -R www-data:www-data /var/run/apache2 /var/log/apache2 /var/www/html
 
 # Step 14: Here Laravel's .htaccess file is allowed to handle URLs.
