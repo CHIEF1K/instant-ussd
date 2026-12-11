@@ -59,7 +59,7 @@ jobs:
          code=$(curl -s -o /dev/null -w '%{http_code}' \
           --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 \
           http://127.0.0.1:8080/)
-          echo "GET /returned $code (expected 404: API-only app)"
+          echo " GET / returned $code (expected 404: API-only app)"
           test "$code" = 404
           echo "PASS: HTTP request succeed with read-only root filesystem"
 
