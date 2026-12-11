@@ -86,7 +86,7 @@ jobs :
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME}}/ussd:latest
-            ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.ref }}
+            ${{ secrets.DOCKER_USERNAME }}/ussd:${{ github.sha }}
 
           cache-from: type=gha
           cache-to: type=gha,mode=max
