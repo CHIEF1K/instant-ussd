@@ -71,7 +71,7 @@ jobs :
     runs-on: ubuntu-latest
     timeout-minutes : 10
     needs : [test , docker ]
-    if: github.event_name == 'push' && githib.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     steps:
       - uses : actions/checkout@v4
       - uses : docker/setup-buildx-action@v3
