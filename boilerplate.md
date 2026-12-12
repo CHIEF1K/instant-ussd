@@ -11,10 +11,10 @@ The boilerplate below is adapted for this app's PHP 8.2 version and test command
 name: Laravel
 
 on:
+  pull_request:
   push:
     branches: [master]
-  pull_request:
-
+  
 jobs:
   test:
     runs-on: ubuntu-latest

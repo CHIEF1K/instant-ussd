@@ -1,12 +1,5 @@
 # syntax=docker/dockerfile:1
 
-# =============================================================================
-# This file builds the Laravel USSD app two ways:
-#   1. "baseline"   - a big, simple image (the "before" version)
-#   2. "production" - a small, safe image  (the "after" version)
-# Both use Apache, so their sizes can be compared fairly.
-# =============================================================================
-
 # Step 1: The app needs PHP 8.1 or newer, so 8.2 is used.
 ARG PHP_VERSION=8.2
 
